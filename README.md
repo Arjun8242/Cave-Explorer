@@ -1,12 +1,12 @@
-﻿# Cave Explorer
+# Cave Explorer
 
-A hundred Shiba Inus enter a dark cave. Each has seven distance sensors, a tiny neural network, and one chance to reach the exit. When a generation ends, the most successful brains pass their weights to the next one.
+A hundred creatures enter a dark cave. Each has seven distance sensors, a tiny neural network, and one chance to reach the exit. When a generation ends, the most successful brains pass their weights to the next one.
 
 [![Generation zero spreading out and crashing at the first bend. Open the full video.](docs/preview.gif)](cave-2001.mp4)
 
 **[Watch the full training run · MP4 · 2 min 51 sec](cave-2001.mp4)**
 
-On cave 2001, just one dog escaped in generation 0. By generation 12, all 100 made it out. The video shows the original run before the minimap and fog update. If your browser shows a file page, download the MP4 to play it locally.
+On cave 2001, just one creature escaped in generation 0. By generation 12, all 100 made it out. The video shows the original run before the minimap and fog update. If your browser shows a file page, download the MP4 to play it locally.
 
 ## Watch them learn
 
@@ -21,11 +21,11 @@ python main.py train --seed 2001 --run-seed 0 --render-every 1
 
 On macOS or Linux, create the environment with `python3.13 -m venv .venv` and activate it with `source .venv/bin/activate`. The remaining Python commands are the same.
 
-![Live training with fog, crash markers and a minimap showing the camera and the pack](docs/live.png)
+![Live training with fog, crash markers and a minimap showing the camera and the group](docs/live.png)
 
-**Read the map.** White dots show active dogs. Gold marks the leader, mint marks the exit, and the rectangle tracks the camera. Red crosses in the main view show crashes. The map moves out of the leader's way.
+**Read the map.** White dots show active creatures. Gold marks the leader, mint marks the exit, and the rectangle tracks the camera. Red crosses in the main view show crashes. The map moves out of the leader's way.
 
-**Follow the light.** Fog hides terrain beyond the active dogs' 120-pixel light circles. A stretch of cave goes dark again when the pack leaves. Each brain still receives only its own seven ray distances and speed.
+**Follow the light.** Fog hides terrain beyond the active creatures' 120-pixel light circles. A stretch of cave goes dark again when the group leaves. Each brain still receives only its own seven ray distances and speed.
 
 | Key | Action |
 | --- | --- |
@@ -72,11 +72,11 @@ python record.py --seed 2001 --run-seed 0 --output cave-2001-fog.mp4
 
 This runs a new simulation with the minimap and fog enabled. It exports a 1280 × 800 MP4 at 30 fps without changing saved brains. The default is six simulation steps per frame. Use `--stride 2` for slower playback. Choose a new filename for each export.
 
-## How the dogs learn
+## How the creatures learn
 
 1. **Sense.** Seven rays scan a 180° arc. Each stops at a wall or the light radius.
 2. **Move.** An 8 → 10 → 2 network uses the distances and speed to choose steering and acceleration. The simulation checks the path from the old position to the new one for wall crossings.
-3. **Score.** Progress follows the tunnel's centerline, so a dog earns credit even when a hairpin takes it left. Reaching the exit earns a bonus, with extra credit for speed.
+3. **Score.** Progress follows the tunnel's centerline, so a creature earns credit even when a hairpin takes it left. Reaching the exit earns a bonus, with extra credit for speed.
 4. **Evolve.** The best five brains survive unchanged. Tournament selection, crossover and Gaussian mutation produce the rest. Mutation decreases as survival improves. The network and genetic algorithm run in NumPy without backpropagation.
 
 ## Results on unseen caves
