@@ -75,7 +75,32 @@ class Dashboard:
     def label(self, s, text, pos, color=WHITE, size=13):
         s.blit(self.fonts[size].render(str(text), True, color), pos)
 
-    def draw(self, s, cave, pop, hud, leader, speed, rays):
+    def minimap(self, s, cave, pop, leader, cam):
+        scale = 288 / WORLD_W
+        height = round(WORLD_H * scale)
+        box = pg.Rect(W-340, 104, 320, height+54)
+        if leader is not None and box.inflate(60, 60).collidepoint(
+                pop.x[leader]-cam[0], pop.y[leader]-cam[1]):
+            box.bottom = H-84
+        pg.draw.rect(s, PANEL, box, border_radius=14)
+        pg.draw.rect(s, EDGE, box, 1, border_radius=14)
+        self.label(s, "CAVE MAP", (box.x+16, box.y+10), WHITE)
+        self.label(s, "EXIT", (box.right-49, box.y+10), MINT)
+        origin = np.array([box.x+16, box.y+38])
+        route = cave.centerline * scale + origin
+        pg.draw.lines(s, EDGE, False, route, 9)
+        pg.draw.aalines(s, DIM, False, route)
+        view = pg.Rect(origin + (cam + (0, 86))*scale, (W*scale, (H-151)*scale))
+        pg.draw.rect(s, DIM, view, 1, border_radius=4)
+        pg.draw.circle(s, MINT, route[-1], 5)
+        for i in np.flatnonzero(pop.active):
+            pg.draw.circle(s, WHITE, origin + np.array([pop.x[i], pop.y[i]])*scale, 2)
+        if leader is not None:
+            point = origin + np.array([pop.x[leader], pop.y[leader]])*scale
+            pg.draw.circle(s, INK, point, 7)
+            pg.draw.circle(s, GOLD, point, 5)
+
+    def draw(self, s, cave, pop, hud, leader, speed, rays, fog, minimap):
         pg.draw.rect(s, INK, (0, 0, W, 86))
         pg.draw.line(s, EDGE, (0, 85), (W, 85))
         s.blit(self.big, (24, 23))
@@ -96,15 +121,12 @@ class Dashboard:
         pg.draw.rect(s, MINT, (900, 49, int(progress*350), 8), border_radius=4)
         pg.draw.rect(s, PANEL, (0, H-65, W, 65))
         pg.draw.line(s, EDGE, (0, H-65), (W, H-65))
-        self.label(s, "ROUTE", (24, H-43), DIM)
-        route = cave.centerline * .069 + (96, H-60)
-        pg.draw.aalines(s, DIM, False, route)
-        pg.draw.circle(s, MINT, route[-1], 4)
-        if leader is not None:
-            pg.draw.circle(s, GOLD, route[pop.seg_index[leader]], 5)
-        self.label(s, "Leader", (330, H-43), GOLD)
-        self.label(s, "×  Crash", (410, H-43), RED)
+        pg.draw.circle(s, GOLD, (30, H-32), 5)
+        self.label(s, "Leader", (43, H-42), GOLD)
+        self.label(s, "×  Crash", (117, H-42), RED)
         if speed:
-            self.label(s, f"Space   Pause       R   Rays {'on' if rays else 'off'}       F   Follow       +/-   Speed {speed}×       Esc   Close", (620, H-45), DIM, 16)
+            for x, name, enabled in [(240, "M   Map", minimap), (355, "G   Fog", fog), (465, "R   Rays", rays)]:
+                self.label(s, name, (x, H-44), MINT if enabled else DIM, 16)
+            self.label(s, f"Space   Pause       F   Follow       +/-   Speed {speed}×       Esc   Close", (680, H-44), DIM, 16)
         else:
             self.label(s, "EVOLUTION REPLAY", (1095, H-43), DIM)

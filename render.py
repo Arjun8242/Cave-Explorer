@@ -22,6 +22,16 @@ def _make_light():
     return pygame.surfarray.make_surface(rgb.transpose(1, 0, 2))
 
 
+def _fog_brush():
+    """Feather the outer quarter of the light circle, reaching full fog at its rim."""
+    r = LIGHT_RADIUS
+    x, y = np.mgrid[-r:r, -r:r]
+    brush = pygame.Surface((2*r, 2*r), pygame.SRCALPHA)
+    brush.fill((*BG, 255))
+    pygame.surfarray.pixels_alpha(brush)[:] = 255 * np.clip((np.hypot(x, y)/r - .75)*4, 0, 1)
+    return brush
+
+
 class Renderer:
     """Keys: Space pause, R rays, F follow leader, arrows pan, +/- sim speed, Esc / close stops drawing."""
 
@@ -34,6 +44,9 @@ class Renderer:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 24)
         self.light = _make_light()
+        self.fog = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        self.brush = _fog_brush()
+        self.show_map = self.show_fog = True
         self.ui = Dashboard()
         self.cam = None
         self.follow, self.show_rays, self.paused, self.closed = True, False, False, False
@@ -48,6 +61,10 @@ class Renderer:
                     self.paused = not self.paused
                 elif e.key == pygame.K_r:
                     self.show_rays = not self.show_rays
+                elif e.key == pygame.K_m:
+                    self.show_map = not self.show_map
+                elif e.key == pygame.K_g:
+                    self.show_fog = not self.show_fog
                 elif e.key == pygame.K_f:
                     self.follow = True
                 elif e.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
@@ -111,11 +128,18 @@ class Renderer:
         sx, sy = pop.x - cam[0], pop.y - cam[1]
         on_screen = (sx > -LIGHT_RADIUS) & (sx < SCREEN_W + LIGHT_RADIUS) & (sy > -LIGHT_RADIUS) & (sy < SCREEN_H + LIGHT_RADIUS)
         lit = set()
+        if self.show_fog:
+            self.fog.fill((*BG, 255))
         for i in np.flatnonzero(active & on_screen):
+            origin = round(sx[i])-LIGHT_RADIUS, round(sy[i])-LIGHT_RADIUS
+            if self.show_fog:
+                self.fog.blit(self.brush, origin, special_flags=pygame.BLEND_RGBA_MIN)
             cell = int(sx[i]//36), int(sy[i]//36)
             if cell not in lit:
-                s.blit(self.light, (sx[i]-LIGHT_RADIUS, sy[i]-LIGHT_RADIUS), special_flags=pygame.BLEND_ADD)
+                s.blit(self.light, origin, special_flags=pygame.BLEND_ADD)
                 lit.add(cell)
+        if self.show_fog:
+            s.blit(self.fog, (0, 0))
 
         for x, y in pop.death_xy[~np.isnan(pop.death_xy[:, 0])] - cam:
             pygame.draw.line(s, RED, (x-3, y-3), (x+3, y+3), 2)
@@ -133,7 +157,10 @@ class Renderer:
             pos = sx[leader], sy[leader]
             pygame.draw.circle(s, GOLD, pos, 22, 2)
             s.blit(self.ui.big, self.ui.big.get_rect(center=pos))
-        self.ui.draw(s, cave, pop, hud or {}, leader, 0 if self.video else self.steps_per_frame, self.show_rays)
+        if self.show_map:
+            self.ui.minimap(s, cave, pop, leader, cam)
+        self.ui.draw(s, cave, pop, hud or {}, leader, 0 if self.video else self.steps_per_frame,
+                     self.show_rays, self.show_fog, self.show_map)
         if self.video:
             self.video.write(pygame.image.tobytes(s, "RGB"))
         else:

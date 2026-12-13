@@ -57,3 +57,38 @@ def test_recording_finalizes_mp4(tmp_path, monkeypatch):
     assert int(frames) > 80
     with pytest.raises(FileExistsError):
         record.record(args)
+
+
+def test_fog_and_minimap_toggle_independently(monkeypatch):
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    import pygame
+    from render import Renderer, BG
+    from dashboard import PANEL
+    from population import Population
+
+    cave = main.make_cave(2001)
+    pop = Population(2, cave)
+    renderer = Renderer()
+    try:
+        camera = (950, 118)
+        point = tuple(map(int, cave.centerline[100]))
+        assert 300 < point[0] < 900 and 90 < point[1] < 730
+        renderer.draw(cave, pop)
+        assert renderer.screen.get_at(point)[:3] == BG
+        assert renderer.screen.get_at(camera)[:3] == PANEL
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_g))
+        renderer.draw(cave, pop)
+        assert renderer.screen.get_at(point) == renderer.background.get_at(point)
+        assert renderer.screen.get_at(camera)[:3] == PANEL
+        for key in (pygame.K_g, pygame.K_m):
+            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key))
+        pop.x[1], pop.y[1] = point
+        renderer.draw(cave, pop)
+        assert renderer.screen.get_at(camera)[:3] == BG
+        assert renderer.screen.get_at((point[0], point[1]+38))[:3] != BG
+        pop.alive[1] = False
+        renderer.draw(cave, pop)
+        assert renderer.screen.get_at(point)[:3] == BG
+    finally:
+        renderer.close()
